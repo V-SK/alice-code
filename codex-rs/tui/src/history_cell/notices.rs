@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Where users are pointed for Alice Code install/update instructions.
+const ALICE_INSTALL_URL: &str = "https://aliceprotocol.org/download";
+
 #[cfg_attr(debug_assertions, allow(dead_code))]
 #[derive(Debug)]
 pub(crate) struct UpdateAvailableHistoryCell {
@@ -28,24 +31,25 @@ impl HistoryCell for UpdateAvailableHistoryCell {
         } else {
             line![
                 "See ",
-                "https://github.com/openai/codex".cyan().underlined(),
+                ALICE_INSTALL_URL
+                    .fg(crate::style::alice_accent_color())
+                    .underlined(),
                 " for installation options."
             ]
         };
 
+        let accent = crate::style::alice_accent_color();
         let content = text![
             line![
-                padded_emoji("✨").bold().cyan(),
-                "Update available!".bold().cyan(),
+                padded_emoji("✨").bold().fg(accent),
+                "Update available!".bold().fg(accent),
                 " ",
                 format!("{CODEX_CLI_VERSION} -> {}", self.latest_version).bold(),
             ],
             update_instruction,
             "",
             "See full release notes:",
-            "https://github.com/openai/codex/releases/latest"
-                .cyan()
-                .underlined(),
+            ALICE_INSTALL_URL.fg(accent).underlined(),
         ];
 
         let inner_width = content
@@ -60,7 +64,7 @@ impl HistoryCell for UpdateAvailableHistoryCell {
         let update_instruction = if let Some(update_action) = self.update_action {
             format!("Run {} to update.", update_action.command_str())
         } else {
-            "See https://github.com/openai/codex for installation options.".to_string()
+            format!("See {ALICE_INSTALL_URL} for installation options.")
         };
         vec![
             Line::from("Update available!"),
@@ -68,7 +72,7 @@ impl HistoryCell for UpdateAvailableHistoryCell {
             Line::from(update_instruction),
             Line::from(""),
             Line::from("See full release notes:"),
-            Line::from("https://github.com/openai/codex/releases/latest"),
+            Line::from(ALICE_INSTALL_URL),
         ]
     }
 

@@ -333,9 +333,12 @@ impl HistoryCell for SessionHeaderHistoryCell {
         let make_row = |spans: Vec<Span<'static>>| Line::from(spans);
 
         // Title line rendered inside the box: ">_ Alice Code (vX)"
+        // Brand the prompt glyph and wordmark with the Alice accent (orange).
+        let accent = crate::style::alice_accent_color();
         let title_spans: Vec<Span<'static>> = vec![
-            Span::from(">_ ").dim(),
-            Span::from("Alice Code").bold(),
+            Span::from(">_ ").fg(accent).bold(),
+            Span::from("Alice").fg(accent).bold(),
+            Span::from(" Code").bold(),
             Span::from(" ").dim(),
             Span::from(format!("(v{})", self.version)).dim(),
         ];

@@ -8,7 +8,6 @@ use ratatui::style::Style;
 use ratatui::text::Span;
 
 use crate::color::blend;
-use crate::terminal_palette::default_bg;
 use crate::terminal_palette::default_fg;
 
 static PROCESS_START: OnceLock<Instant> = OnceLock::new();
@@ -37,7 +36,10 @@ pub(crate) fn shimmer_spans(text: &str) -> Vec<Span<'static>> {
 
     let mut spans: Vec<Span<'static>> = Vec::with_capacity(chars.len());
     let base_color = default_fg().unwrap_or((128, 128, 128));
-    let highlight_color = default_bg().unwrap_or((255, 255, 255));
+    // Tint the shimmer band toward the Alice brand orange so the working
+    // indicator reads as Alice rather than a plain grayscale sweep. Blending the
+    // accent partway into the terminal foreground keeps it legible on any theme.
+    let highlight_color = blend(crate::style::ALICE_ACCENT_LIGHT_RGB, base_color, 0.75);
     for (i, ch) in chars.iter().enumerate() {
         let i_pos = i as isize + padding as isize;
         let pos = pos as isize;

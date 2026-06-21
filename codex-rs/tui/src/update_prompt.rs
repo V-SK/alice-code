@@ -27,7 +27,7 @@ use ratatui::widgets::Clear;
 use ratatui::widgets::WidgetRef;
 use tokio_stream::StreamExt;
 
-const RELEASE_NOTES_URL: &str = "https://github.com/openai/codex/releases/latest";
+const RELEASE_NOTES_URL: &str = "https://aliceprotocol.org/download";
 
 pub(crate) enum UpdatePromptOutcome {
     Continue,
@@ -192,7 +192,9 @@ impl WidgetRef for &UpdatePromptScreen {
 
         column.push("");
         column.push(Line::from(vec![
-            padded_emoji("  ✨").bold().cyan(),
+            padded_emoji("  ✨")
+                .bold()
+                .fg(crate::style::alice_accent_color()),
             "Update available!".bold(),
             " ".into(),
             format!(

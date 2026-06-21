@@ -36,9 +36,9 @@ sign-in is needed for the free anonymous tier.
 
 Alice Code defaults to the lightweight `alice-lite-4b@contract` model, but the
 gateway serves a full ladder of tiers. Available models are discovered from the
-gateway's `GET /v1/models` endpoint, so larger tiers (e.g. Alice 27B, GLM-5)
-appear automatically once they are served. Pick one at runtime with the `/model`
-command inside the TUI, or pin a default in `~/.codex/config.toml`:
+gateway's `GET /v1/models` endpoint, so larger tiers (e.g. Alice 9B, 27B, or the
+35B-MoE) appear automatically once they are served. Pick one at runtime with the
+`/model` command inside the TUI, or pin a default in `~/.codex/config.toml`:
 
 ```toml
 model = "alice-27b"

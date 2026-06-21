@@ -10,6 +10,32 @@ use ratatui::style::Color;
 use ratatui::style::Style;
 use ratatui::style::Stylize;
 
+// === Alice brand palette ===
+// Sourced from the Alice Protocol design system
+// (alice-website/DESIGN_SYSTEM.md §2): brand orange `#F97316` (orange-500) is the
+// primary accent, `#FDBA74` (orange-300) is the lighter link/active tint, and the
+// surface is near-black `#050505` with off-white `#FAFAFA` text. We render the
+// accent as truecolor RGB where available and fall back to the nearest palette
+// color on 256/16-color terminals via `best_color`.
+/// Alice primary accent — brand orange (`#F97316`, Tailwind orange-500).
+pub(crate) const ALICE_ACCENT_RGB: (u8, u8, u8) = (0xF9, 0x73, 0x16);
+/// Alice lighter accent — orange-300 (`#FDBA74`), used for active/link text and
+/// the accent on darker surfaces.
+pub(crate) const ALICE_ACCENT_LIGHT_RGB: (u8, u8, u8) = (0xFD, 0xBA, 0x74);
+
+/// Returns the Alice accent as a renderable [`Color`], using truecolor when the
+/// terminal supports it and the nearest palette color otherwise.
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn alice_accent_color() -> Color {
+    match stdout_color_level() {
+        StdoutColorLevel::TrueColor => rgb_color(ALICE_ACCENT_RGB),
+        StdoutColorLevel::Ansi256 => best_color(ALICE_ACCENT_RGB),
+        // ANSI-16 / unknown terminals have no good orange; yellow reads closest
+        // to the brand mark and keeps the accent legible.
+        StdoutColorLevel::Ansi16 | StdoutColorLevel::Unknown => Color::Yellow,
+    }
+}
+
 const LIGHT_BG_ACCENT_RGB: (u8, u8, u8) = (0, 95, 135);
 // Decorative table rules should remain visible without competing with cell content.
 const TABLE_SEPARATOR_FG_ALPHA: f32 = 0.20;
@@ -48,11 +74,15 @@ pub fn proposed_plan_style_for(terminal_bg: Option<(u8, u8, u8)>) -> Style {
 }
 
 /// Returns the shared accent style for the provided terminal background.
+///
+/// Uses the Alice brand orange so that selected/active controls across the TUI
+/// (composer, popups, slash-command list, tabs) read as Alice rather than the
+/// upstream cyan. On light terminals we fall back to the deeper readable accent.
 pub(crate) fn accent_style_for(terminal_bg: Option<(u8, u8, u8)>) -> Style {
     if terminal_bg.is_some_and(is_light) {
         Style::default().fg(best_color(LIGHT_BG_ACCENT_RGB)).bold()
     } else {
-        Style::default().fg(Color::Cyan).bold()
+        Style::default().fg(alice_accent_color()).bold()
     }
 }
 
@@ -102,8 +132,8 @@ mod tests {
     }
 
     #[test]
-    fn accent_style_uses_cyan_on_dark_or_unknown_backgrounds() {
-        let expected = Style::default().fg(Color::Cyan).bold();
+    fn accent_style_uses_alice_orange_on_dark_or_unknown_backgrounds() {
+        let expected = Style::default().fg(alice_accent_color()).bold();
 
         assert_eq!(accent_style_for(Some((0, 0, 0))), expected);
         assert_eq!(accent_style_for(/*terminal_bg*/ None), expected);

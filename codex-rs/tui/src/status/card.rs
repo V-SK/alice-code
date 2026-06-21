@@ -708,9 +708,13 @@ fn status_approval_label(
 impl HistoryCell for StatusHistoryCell {
     fn display_lines(&self, width: u16) -> Vec<Line<'static>> {
         let mut lines: Vec<Line<'static>> = Vec::new();
+        let accent = crate::style::alice_accent_color();
         lines.push(Line::from(vec![
-            Span::from(format!("{}>_ ", FieldFormatter::INDENT)).dim(),
-            Span::from("Alice Code").bold(),
+            Span::from(format!("{}>_ ", FieldFormatter::INDENT))
+                .fg(accent)
+                .bold(),
+            Span::from("Alice").fg(accent).bold(),
+            Span::from(" Code").bold(),
             Span::from(" ").dim(),
             Span::from(format!("(v{CODEX_CLI_VERSION})")).dim(),
         ]));

@@ -45,7 +45,11 @@ macro_rules! frames_for {
 }
 
 pub(crate) const FRAMES_DEFAULT: [&str; 36] = frames_for!("default");
+// Retained for attribution/history but excluded from `ALL_VARIANTS` (they spell
+// the upstream wordmarks); kept compiled so the embedded frame assets stay valid.
+#[allow(dead_code)]
 pub(crate) const FRAMES_CODEX: [&str; 36] = frames_for!("codex");
+#[allow(dead_code)]
 pub(crate) const FRAMES_OPENAI: [&str; 36] = frames_for!("openai");
 pub(crate) const FRAMES_BLOCKS: [&str; 36] = frames_for!("blocks");
 pub(crate) const FRAMES_DOTS: [&str; 36] = frames_for!("dots");
@@ -57,8 +61,10 @@ pub(crate) const FRAMES_SLUG: [&str; 36] = frames_for!("slug");
 
 pub(crate) const ALL_VARIANTS: &[&[&str]] = &[
     &FRAMES_DEFAULT,
-    &FRAMES_CODEX,
-    &FRAMES_OPENAI,
+    // The `codex` / `openai` variants fill the animation with the
+    // letters of those wordmarks; excluded so the Alice splash never
+    // renders upstream branding. The frame assets are retained for
+    // attribution/history but are not surfaced in the picker.
     &FRAMES_BLOCKS,
     &FRAMES_DOTS,
     &FRAMES_HASH,

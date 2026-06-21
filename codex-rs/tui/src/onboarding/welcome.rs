@@ -23,6 +23,16 @@ use super::onboarding_screen::StepState;
 const MIN_ANIMATION_HEIGHT: u16 = 37;
 const MIN_ANIMATION_WIDTH: u16 = 60;
 
+/// Alice wordmark rendered as a compact ASCII banner for the welcome splash.
+/// Echoes the brand "A" peak mark + "Alice" lockup from the design system.
+const ALICE_BANNER: [&str; 5] = [
+    r"   /\    _    _   ___   ___ ",
+    r"  /  \  | |  | | / __| | __|",
+    r" / /\ \ | |  | || (__  | _| ",
+    r"/_/  \_\|_|  |_| \___| |___|",
+    r"        A L I C E   C O D E ",
+];
+
 pub(crate) struct WelcomeWidget {
     pub is_logged_in: bool,
     animation: AsciiAnimation,
@@ -85,17 +95,24 @@ impl WidgetRef for &WelcomeWidget {
             && layout_area.height >= MIN_ANIMATION_HEIGHT
             && layout_area.width >= MIN_ANIMATION_WIDTH;
 
+        let accent = crate::style::alice_accent_color();
         let mut lines: Vec<Line> = Vec::new();
         if show_animation {
             let frame = self.animation.current_frame();
             lines.extend(frame.lines().map(Into::into));
             lines.push("".into());
         }
+        // Alice wordmark splash (styled ASCII) in the brand accent.
+        for banner_line in ALICE_BANNER {
+            lines.push(Line::from(banner_line.fg(accent).bold()));
+        }
+        lines.push("".into());
         lines.push(Line::from(vec![
             "  ".into(),
             "Welcome to ".into(),
-            "Codex".bold(),
-            ", OpenAI's command-line coding agent".into(),
+            "Alice".fg(accent).bold(),
+            " Code".bold(),
+            ", the Alice command-line coding agent".into(),
         ]));
 
         Paragraph::new(lines)
@@ -149,7 +166,9 @@ mod tests {
         (&widget).render(area, &mut buf);
 
         let welcome_row = row_containing(&buf, "Welcome");
-        assert_eq!(welcome_row, Some(frame_lines + 1));
+        // animation frame + blank + Alice banner (5 lines) + blank, then the line.
+        let banner_block = ALICE_BANNER.len() as u16 + 1;
+        assert_eq!(welcome_row, Some(frame_lines + 1 + banner_block));
     }
 
     #[test]
@@ -164,7 +183,8 @@ mod tests {
         (&widget).render(area, &mut buf);
 
         let welcome_row = row_containing(&buf, "Welcome");
-        assert_eq!(welcome_row, Some(0));
+        // No animation: Alice banner (5 lines) + blank, then the welcome line.
+        assert_eq!(welcome_row, Some(ALICE_BANNER.len() as u16 + 1));
     }
 
     #[test]
