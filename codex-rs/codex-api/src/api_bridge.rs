@@ -160,9 +160,11 @@ const CYBER_POLICY_FALLBACK_MESSAGE: &str =
     "This request has been flagged for possible cybersecurity risk.";
 
 /// Alice gateway error code: the requested model tier is spinning up on a node.
-const REASON_MODEL_TIER_LOADING: &str = "REASON_MODEL_TIER_LOADING";
+/// Must match the gateway wire value (alice-acp public_http_wrapper.py:79).
+const REASON_MODEL_TIER_LOADING: &str = "api_chat_model_tier_loading";
 /// Alice gateway error code: no node in the fleet can serve the requested tier.
-const REASON_MODEL_TIER_NO_CAPABLE_NODE: &str = "REASON_MODEL_TIER_NO_CAPABLE_NODE";
+/// Must match the gateway wire value (alice-acp public_http_wrapper.py:80).
+const REASON_MODEL_TIER_NO_CAPABLE_NODE: &str = "api_chat_model_tier_no_capable_node";
 const MODEL_TIER_LOADING_FALLBACK: &str = "Model is loading on a node; retry shortly.";
 const MODEL_TIER_NO_CAPABLE_NODE_FALLBACK: &str =
     "No capable node is available to serve this model right now.";

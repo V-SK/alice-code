@@ -30,7 +30,7 @@ fn map_api_error_maps_server_overloaded_from_503_body() {
 fn map_api_error_maps_model_tier_loading_with_retry_after() {
     let body = serde_json::json!({
         "error": {
-            "code": "REASON_MODEL_TIER_LOADING",
+            "code": "api_chat_model_tier_loading",
             "message": "Model glm-5 is loading on a node; retry shortly"
         }
     })
@@ -55,7 +55,7 @@ fn map_api_error_maps_model_tier_loading_with_retry_after() {
 #[test]
 fn map_api_error_maps_model_tier_loading_without_retry_after() {
     let body = serde_json::json!({
-        "error": { "code": "REASON_MODEL_TIER_LOADING" }
+        "error": { "code": "api_chat_model_tier_loading" }
     })
     .to_string();
     let err = map_api_error(ApiError::Transport(TransportError::Http {
@@ -77,7 +77,7 @@ fn map_api_error_maps_model_tier_loading_without_retry_after() {
 fn map_api_error_maps_model_tier_no_capable_node() {
     let body = serde_json::json!({
         "error": {
-            "code": "REASON_MODEL_TIER_NO_CAPABLE_NODE",
+            "code": "api_chat_model_tier_no_capable_node",
             "message": "No node can serve glm-5 (needs 80GB VRAM)"
         }
     })
