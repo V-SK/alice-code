@@ -877,7 +877,7 @@ pub(super) async fn fetch_additional_plugin_remote_sections(
     if !remote_plugin_enabled {
         sections.push((
             "vertical",
-            "OpenAI Curated",
+            "Alice Curated",
             vec![PluginListMarketplaceKind::Vertical],
         ));
     }

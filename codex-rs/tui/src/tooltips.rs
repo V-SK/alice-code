@@ -207,17 +207,14 @@ pub(crate) mod announcement {
     }
 
     fn blocking_init_announcement_tip() -> Option<String> {
-        // Avoid system proxy detection to prevent macOS system-configuration panics (#8912).
-        let client = reqwest::blocking::Client::builder()
-            .no_proxy()
-            .build()
-            .ok()?;
-        let response = client
-            .get(ANNOUNCEMENT_TIP_URL)
-            .timeout(Duration::from_millis(2000))
-            .send()
-            .ok()?;
-        response.error_for_status().ok()?.text().ok()
+        // Alice does not fetch remote announcement tips. The upstream Codex build
+        // fetched a TOML document from a GitHub-hosted URL and rendered its contents
+        // verbatim as a startup tooltip; that would let a third party inject text into
+        // the Alice client, so the network fetch is disabled and no remote content is
+        // ever pulled or displayed.
+        let _ = ANNOUNCEMENT_TIP_URL;
+        let _ = Duration::from_millis(0);
+        None
     }
 
     pub(crate) fn parse_announcement_tip_toml(
