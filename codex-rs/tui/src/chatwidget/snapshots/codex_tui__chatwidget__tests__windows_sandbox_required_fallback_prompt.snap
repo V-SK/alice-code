@@ -4,8 +4,8 @@ expression: popup
 ---
   Couldn't set up your sandbox with Administrator permissions
 
-  Your organization requires the default sandbox before Codex can continue.
-  Learn more <https://developers.openai.com/codex/windows>
+  Your organization requires the default sandbox before Alice Code can continue.
+  Learn more <https://aliceprotocol.org/docs/windows>
 
 › 1. Try setting up admin sandbox again
   2. Quit

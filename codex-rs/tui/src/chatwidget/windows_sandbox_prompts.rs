@@ -238,12 +238,12 @@ impl ChatWidget {
         header.push(*Box::new(
             Paragraph::new(if allow_unelevated {
                 vec![
-                    line!["Set up the Codex agent sandbox to protect your files and control network access. Learn more <https://developers.openai.com/codex/windows>"],
+                    line!["Set up the Alice Code agent sandbox to protect your files and control network access. Learn more <https://aliceprotocol.org/docs/windows>"],
                 ]
             } else {
                 vec![
-                    line!["Your organization requires the default Codex agent sandbox to continue. Set it up to protect your files and control network access."],
-                    line!["Learn more <https://developers.openai.com/codex/windows>"],
+                    line!["Your organization requires the default Alice Code agent sandbox to continue. Set it up to protect your files and control network access."],
+                    line!["Learn more <https://aliceprotocol.org/docs/windows>"],
                 ]
             })
             .wrap(Wrap { trim: false }),
@@ -351,15 +351,15 @@ impl ChatWidget {
         lines.push(line![""]);
         if allow_unelevated {
             lines.push(line![
-                "You can still use Codex in a non-admin sandbox. It carries greater risk if prompt injected."
+                "You can still use Alice Code in a non-admin sandbox. It carries greater risk if prompt injected."
             ]);
         } else {
             lines.push(line![
-                "Your organization requires the default sandbox before Codex can continue."
+                "Your organization requires the default sandbox before Alice Code can continue."
             ]);
         }
         lines.push(line![
-            "Learn more <https://developers.openai.com/codex/windows>"
+            "Learn more <https://aliceprotocol.org/docs/windows>"
         ]);
 
         let mut header = ColumnRenderable::new();
@@ -395,7 +395,7 @@ impl ChatWidget {
         }];
         if allow_unelevated {
             items.push(SelectionItem {
-                name: "Use Codex with non-admin sandbox".to_string(),
+                name: "Use Alice Code with non-admin sandbox".to_string(),
                 description: None,
                 actions: vec![Box::new({
                     let otel = self.session_telemetry.clone();

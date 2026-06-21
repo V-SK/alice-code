@@ -122,7 +122,7 @@ impl ChatWidget {
             items: vec![
                 SelectionItem {
                     name: "Use a reset".to_string(),
-                    description: Some("Reset your current Codex usage windows.".to_string()),
+                    description: Some("Reset your current Alice Code usage windows.".to_string()),
                     actions: vec![Box::new(move |tx| {
                         tx.send(AppEvent::ConsumeRateLimitResetCredit {
                             idempotency_key: idempotency_key.clone(),

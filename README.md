@@ -34,11 +34,11 @@ sign-in is needed for the free anonymous tier.
 
 ### Choosing a model
 
-Alice Code defaults to the lightweight `alice-lite-4b@contract` model, but the
-gateway serves a full ladder of tiers. Available models are discovered from the
-gateway's `GET /v1/models` endpoint, so larger tiers (e.g. Alice 9B, 27B, or the
-35B-MoE) appear automatically once they are served. Pick one at runtime with the
-`/model` command inside the TUI, or pin a default in `~/.codex/config.toml`:
+Alice Code defaults to the lightweight `alice-lite-4b@contract` model. The full
+set of available models is discovered at runtime from the gateway's
+`GET /v1/models` endpoint, so whatever tiers the gateway currently serves show up
+automatically. To see the live list and switch, run the `/model` command inside
+the TUI. To pin a default, set it in `~/.alice-code/config.toml`:
 
 ```toml
 model = "alice-27b"
@@ -49,7 +49,7 @@ model = "alice-27b"
 Override the gateway with the `ALICE_BASE_URL` environment variable, and (if
 your tier requires it) supply a bearer token via `ALICE_API_KEY`. To use a
 fully different provider such as OpenAI, set `model_provider = "openai"` in
-`~/.codex/config.toml` and configure that provider's auth as usual.
+`~/.alice-code/config.toml` and configure that provider's auth as usual.
 
 ## Docs
 

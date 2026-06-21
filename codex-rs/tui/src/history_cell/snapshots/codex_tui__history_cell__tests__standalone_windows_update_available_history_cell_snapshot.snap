@@ -4,8 +4,8 @@ expression: rendered
 ---
 ╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ✨ Update available! 0.0.0 -> 9.9.9                                                                        │
-│ Run powershell -ExecutionPolicy Bypass -c '$env:CODEX_NON_INTERACTIVE=1; irm                               │
-│ https://chatgpt.com/codex/install.ps1 | iex' to update.                                                    │
+│ Run powershell -ExecutionPolicy Bypass -c '$env:ALICE_CODE_NON_INTERACTIVE=1; irm                          │
+│ https://aliceprotocol.org/download/install.ps1 | iex' to update.                                           │
 │                                                                                                            │
 │ See full release notes:                                                                                    │
 │ https://aliceprotocol.org/download                                                                         │

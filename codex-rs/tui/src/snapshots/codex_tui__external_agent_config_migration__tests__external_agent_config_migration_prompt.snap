@@ -5,13 +5,13 @@ expression: rendered
 
   > Import from Claude Code
   Bring over your setup, current project, and recent chats.
-  Codex may add files to your current project folder.
+  Alice Code may add files to your current project folder.
   Your existing Claude Code setup will not be changed.
   Standard Claude Chat data cannot be imported.
     [x] Tools & setup
         Settings, instructions, integrations, agents, commands, and skills
     [x] Current project
-        Add Codex files alongside your existing project files
+        Add Alice Code files alongside your existing project files
     [x] Chat sessions (1)
         Last 30 days of chats
 
