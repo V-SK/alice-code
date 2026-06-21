@@ -231,6 +231,19 @@ pub struct ModelPreset {
     /// Input modalities accepted when composing user turns for this preset.
     #[serde(default = "default_input_modalities")]
     pub input_modalities: Vec<InputModality>,
+    /// Serving readiness of this tier (carried from `ModelInfo`). Used by the
+    /// picker to grey out / disable non-ready tiers. Defaults to `Unknown`
+    /// (selectable) for back-compat with payloads that lack the field.
+    #[serde(default)]
+    pub status: ModelTierStatus,
+    /// Human-readable serving-state line shown beneath the tier in the picker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_text: Option<String>,
+    /// Whether this tier is confirmed serving right now (carried from
+    /// `ModelInfo::tier_is_ready`). `None` means no signal (legacy gateway) and
+    /// the picker treats the tier as selectable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier_ready: Option<bool>,
 }
 
 /// Visibility of a model in the picker or APIs.
@@ -335,6 +348,54 @@ impl TruncationPolicyConfig {
     }
 }
 
+/// Serving readiness of a model tier, as reported by the Alice gateway's
+/// `/v1/models` capability-state ladder.
+///
+/// The gateway emits one of `ready | loading | capacity_available |
+/// no_capable_node`. Older gateways (today's live deployment) omit the field
+/// entirely; those payloads deserialize to [`ModelTierStatus::Unknown`] so the
+/// client treats the tier as selectable (prior behavior) rather than breaking.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, TS, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelTierStatus {
+    /// A node is serving this tier now; normal dispatch.
+    Ready,
+    /// A capable node is spinning the tier up; request-time yields 503 +
+    /// Retry-After until it is warm.
+    Loading,
+    /// Fleet has capacity that could serve this tier but none is warm yet.
+    CapacityAvailable,
+    /// No node in the fleet can serve this tier (e.g. insufficient VRAM).
+    NoCapableNode,
+    /// A status value this client does not recognize, or absent on the wire.
+    #[serde(other)]
+    Unknown,
+}
+
+impl Default for ModelTierStatus {
+    fn default() -> Self {
+        // Absent on the wire (legacy gateway) => treat as selectable.
+        Self::Unknown
+    }
+}
+
+impl ModelTierStatus {
+    /// Whether the tier is confirmed serving right now.
+    pub fn is_ready(self) -> bool {
+        matches!(self, Self::Ready)
+    }
+
+    /// Whether the gateway has explicitly reported this tier as not currently
+    /// serviceable (loading / capacity-available / no-capable-node). `Unknown`
+    /// returns `false` so legacy payloads keep prior (selectable) behavior.
+    pub fn is_explicitly_not_ready(self) -> bool {
+        matches!(
+            self,
+            Self::Loading | Self::CapacityAvailable | Self::NoCapableNode
+        )
+    }
+}
+
 /// Semantic version triple encoded as an array in JSON (e.g. [0, 62, 0]).
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, TS, JsonSchema)]
 pub struct ClientVersion(pub i32, pub i32, pub i32);
@@ -344,7 +405,10 @@ const fn default_effective_context_window_percent() -> i64 {
 }
 
 /// Model metadata returned by the Codex backend `/models` endpoint.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, TS, JsonSchema)]
+// `Eq` is intentionally not derived: the Alice gateway capability-state ladder
+// adds floating-point `min_vram_gb` / `parameter_billions`, and `f64: !Eq`.
+// `PartialEq` is retained for tests and comparisons.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, TS, JsonSchema)]
 pub struct ModelInfo {
     pub slug: String,
     pub display_name: String,
@@ -423,6 +487,65 @@ pub struct ModelInfo {
         deserialize_with = "deserialize_optional_model_selector"
     )]
     pub multi_agent_version: Option<MultiAgentVersion>,
+    /// Serving readiness reported by the Alice gateway capability-state ladder.
+    /// Absent on legacy gateways => [`ModelTierStatus::Unknown`] (selectable).
+    #[serde(default)]
+    pub status: ModelTierStatus,
+    /// Human-readable one-liner describing the tier's serving state, e.g.
+    /// "Loading on a node" or "No capable node (needs 80GB VRAM)". Absent on
+    /// legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_text: Option<String>,
+    /// Whether a node is serving this tier now (gateway sets `served = status ==
+    /// ready`). Absent on legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub served: Option<bool>,
+    /// Whether the fleet backs this tier at all (a capable node exists, warm or
+    /// not). Absent on legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backed: Option<bool>,
+    /// Whether the tier can currently take a request. Absent on legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serviceable: Option<bool>,
+    /// Whether bringing this tier up requires more fleet capacity. Absent on
+    /// legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs_fleet: Option<bool>,
+    /// Minimum VRAM (GB) a node needs to serve this tier. Absent on legacy
+    /// gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_vram_gb: Option<f64>,
+    /// Parameter count in billions. Absent on legacy gateways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter_billions: Option<f64>,
+}
+
+impl ModelInfo {
+    /// Whether this tier is confirmed serving right now.
+    ///
+    /// Prefers the explicit `served` boolean when present, then the `status`
+    /// ladder. Legacy gateways omit both => returns `true` (selectable, prior
+    /// behavior) so the picker does not regress.
+    pub fn tier_is_ready(&self) -> bool {
+        if let Some(served) = self.served {
+            return served;
+        }
+        if self.status == ModelTierStatus::Unknown && self.serviceable.is_none() {
+            // Legacy gateway: no signal at all => keep prior behavior.
+            return true;
+        }
+        self.status.is_ready() || self.serviceable == Some(true)
+    }
+
+    /// Whether the gateway explicitly reported this tier as not currently
+    /// serviceable. Used to grey out / disable a picker row. Returns `false`
+    /// when there is no status signal (legacy gateway).
+    pub fn tier_is_explicitly_not_ready(&self) -> bool {
+        if self.served == Some(false) || self.serviceable == Some(false) {
+            return true;
+        }
+        self.status.is_explicitly_not_ready()
+    }
 }
 
 impl ModelInfo {
@@ -545,7 +668,8 @@ impl From<&ModelUpgrade> for ModelInfoUpgrade {
 }
 
 /// Response wrapper for `/models`.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, TS, JsonSchema, Default)]
+// `Eq` dropped: `ModelInfo` is no longer `Eq` (contains `f64` tier metadata).
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, TS, JsonSchema, Default)]
 pub struct ModelsResponse {
     pub models: Vec<ModelInfo>,
 }
@@ -554,6 +678,19 @@ pub struct ModelsResponse {
 impl From<ModelInfo> for ModelPreset {
     fn from(info: ModelInfo) -> Self {
         let supports_personality = info.supports_personality();
+        let status = info.status;
+        let status_text = info.status_text.clone();
+        // Only assert a readiness verdict when the gateway gave a signal.
+        // Legacy payloads (no status fields) leave this `None` so the picker
+        // keeps prior, fully-selectable behavior.
+        let tier_ready = if info.status == ModelTierStatus::Unknown
+            && info.served.is_none()
+            && info.serviceable.is_none()
+        {
+            None
+        } else {
+            Some(info.tier_is_ready())
+        };
         ModelPreset {
             id: info.slug.clone(),
             model: info.slug.clone(),
@@ -580,6 +717,9 @@ impl From<ModelInfo> for ModelPreset {
             availability_nux: info.availability_nux,
             supported_in_api: info.supported_in_api,
             input_modalities: info.input_modalities,
+            status,
+            status_text,
+            tier_ready,
         }
     }
 }
@@ -684,6 +824,14 @@ mod tests {
             auto_review_model_override: None,
             tool_mode: None,
             multi_agent_version: None,
+            status: ModelTierStatus::default(),
+            status_text: None,
+            served: None,
+            backed: None,
+            serviceable: None,
+            needs_fleet: None,
+            min_vram_gb: None,
+            parameter_billions: None,
         }
     }
 
@@ -947,6 +1095,132 @@ mod tests {
         assert_eq!(model.comp_hash, None);
         assert_eq!(model.auto_review_model_override, None);
         assert_eq!(model.tool_mode, None);
+    }
+
+    #[test]
+    fn model_info_defaults_tier_status_when_omitted() {
+        // Legacy gateway payload (today's live deployment) omits all status
+        // fields. It must deserialize and be treated as selectable.
+        let model: ModelInfo = serde_json::from_value(serde_json::json!({
+            "slug": "test-model",
+            "display_name": "Test Model",
+            "description": null,
+            "supported_reasoning_levels": [],
+            "shell_type": "shell_command",
+            "visibility": "list",
+            "supported_in_api": true,
+            "priority": 1,
+            "upgrade": null,
+            "base_instructions": "base",
+            "model_messages": null,
+            "supports_reasoning_summaries": false,
+            "default_reasoning_summary": "auto",
+            "support_verbosity": false,
+            "default_verbosity": null,
+            "apply_patch_tool_type": null,
+            "truncation_policy": { "mode": "bytes", "limit": 10000 },
+            "supports_parallel_tool_calls": false,
+            "supports_image_detail_original": false,
+            "context_window": null,
+            "auto_compact_token_limit": null,
+            "effective_context_window_percent": 95,
+            "experimental_supported_tools": [],
+            "input_modalities": ["text", "image"]
+        }))
+        .expect("legacy payload should deserialize");
+
+        assert_eq!(model.status, ModelTierStatus::Unknown);
+        assert_eq!(model.status_text, None);
+        assert_eq!(model.served, None);
+        assert_eq!(model.serviceable, None);
+        assert_eq!(model.min_vram_gb, None);
+        assert_eq!(model.parameter_billions, None);
+        // No signal => selectable, and not explicitly not-ready.
+        assert!(model.tier_is_ready());
+        assert!(!model.tier_is_explicitly_not_ready());
+
+        // The derived preset must keep `tier_ready == None` so the picker does
+        // not disable a legacy-discovered model.
+        let preset = ModelPreset::from(model);
+        assert_eq!(preset.tier_ready, None);
+        assert_eq!(preset.status, ModelTierStatus::Unknown);
+    }
+
+    #[test]
+    fn model_info_parses_gateway_capability_state_ladder() {
+        let loading: ModelInfo = serde_json::from_value(serde_json::json!({
+            "slug": "glm-5",
+            "display_name": "GLM-5",
+            "description": "Flagship",
+            "supported_reasoning_levels": [],
+            "shell_type": "shell_command",
+            "visibility": "list",
+            "supported_in_api": true,
+            "priority": 1,
+            "upgrade": null,
+            "base_instructions": "base",
+            "supports_reasoning_summaries": false,
+            "support_verbosity": false,
+            "default_verbosity": null,
+            "apply_patch_tool_type": null,
+            "truncation_policy": { "mode": "bytes", "limit": 10000 },
+            "supports_parallel_tool_calls": false,
+            "context_window": 200000,
+            "experimental_supported_tools": [],
+            "status": "loading",
+            "status_text": "Loading on a node; retry shortly",
+            "served": false,
+            "backed": true,
+            "serviceable": false,
+            "needs_fleet": false,
+            "min_vram_gb": 80.0,
+            "parameter_billions": 744.0
+        }))
+        .expect("loading tier should deserialize");
+
+        assert_eq!(loading.status, ModelTierStatus::Loading);
+        assert_eq!(loading.min_vram_gb, Some(80.0));
+        assert_eq!(loading.parameter_billions, Some(744.0));
+        assert!(!loading.tier_is_ready());
+        assert!(loading.tier_is_explicitly_not_ready());
+
+        let preset = ModelPreset::from(loading);
+        assert_eq!(preset.tier_ready, Some(false));
+        assert_eq!(
+            preset.status_text.as_deref(),
+            Some("Loading on a node; retry shortly")
+        );
+    }
+
+    #[test]
+    fn model_tier_status_tolerates_unknown_values() {
+        // A future status value this client does not know must not break the
+        // picker; it deserializes to Unknown (selectable).
+        let model: ModelInfo = serde_json::from_value(serde_json::json!({
+            "slug": "test-model",
+            "display_name": "Test Model",
+            "supported_reasoning_levels": [],
+            "shell_type": "shell_command",
+            "visibility": "list",
+            "supported_in_api": true,
+            "priority": 1,
+            "upgrade": null,
+            "base_instructions": "base",
+            "supports_reasoning_summaries": false,
+            "support_verbosity": false,
+            "default_verbosity": null,
+            "apply_patch_tool_type": null,
+            "truncation_policy": { "mode": "bytes", "limit": 10000 },
+            "supports_parallel_tool_calls": false,
+            "experimental_supported_tools": [],
+            "status": "some_future_state"
+        }))
+        .expect("unknown status should deserialize");
+
+        assert_eq!(model.status, ModelTierStatus::Unknown);
+        // status present but Unknown, and no served/serviceable => keep selectable.
+        assert!(model.tier_is_ready());
+        assert!(!model.tier_is_explicitly_not_ready());
     }
 
     #[test]

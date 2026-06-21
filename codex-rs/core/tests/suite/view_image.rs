@@ -1480,6 +1480,14 @@ async fn view_image_tool_returns_unsupported_message_for_text_only_model() -> an
         comp_hash: None,
         effective_context_window_percent: 95,
         experimental_supported_tools: Vec::new(),
+        status: codex_protocol::openai_models::ModelTierStatus::default(),
+        status_text: None,
+        served: None,
+        backed: None,
+        serviceable: None,
+        needs_fleet: None,
+        min_vram_gb: None,
+        parameter_billions: None,
     };
     mount_models_once(
         &server,

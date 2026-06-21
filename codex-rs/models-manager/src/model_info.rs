@@ -3,6 +3,7 @@ use codex_protocol::openai_models::ConfigShellToolType;
 use codex_protocol::openai_models::ModelInfo;
 use codex_protocol::openai_models::ModelInstructionsVariables;
 use codex_protocol::openai_models::ModelMessages;
+use codex_protocol::openai_models::ModelTierStatus;
 use codex_protocol::openai_models::ModelVisibility;
 use codex_protocol::openai_models::TruncationMode;
 use codex_protocol::openai_models::TruncationPolicyConfig;
@@ -104,6 +105,16 @@ pub fn model_info_from_slug(slug: &str) -> ModelInfo {
         auto_review_model_override: None,
         tool_mode: None,
         multi_agent_version: None,
+        // Fallback metadata predates the gateway capability-state ladder, so no
+        // tier status is asserted (defaults to selectable / Unknown).
+        status: ModelTierStatus::default(),
+        status_text: None,
+        served: None,
+        backed: None,
+        serviceable: None,
+        needs_fleet: None,
+        min_vram_gb: None,
+        parameter_billions: None,
     }
 }
 

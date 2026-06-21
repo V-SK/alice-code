@@ -49,6 +49,14 @@ fn model_with_shell_type(shell_type: ConfigShellToolType) -> ModelInfo {
         auto_review_model_override: None,
         tool_mode: None,
         multi_agent_version: None,
+        status: codex_protocol::openai_models::ModelTierStatus::default(),
+        status_text: None,
+        served: None,
+        backed: None,
+        serviceable: None,
+        needs_fleet: None,
+        min_vram_gb: None,
+        parameter_billions: None,
     }
 }
 

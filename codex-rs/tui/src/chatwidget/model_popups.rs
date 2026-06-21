@@ -95,8 +95,8 @@ impl ChatWidget {
         let mut items: Vec<SelectionItem> = auto_presets
             .into_iter()
             .map(|preset| {
-                let description =
-                    (!preset.description.is_empty()).then_some(preset.description.clone());
+                let description = Self::model_preset_description(&preset);
+                let disabled_reason = Self::tier_disabled_reason(&preset);
                 let model = preset.model.clone();
                 let should_prompt_plan_mode_scope = self.should_prompt_plan_mode_reasoning_scope(
                     model.as_str(),
@@ -114,6 +114,7 @@ impl ChatWidget {
                     is_default: preset.is_default,
                     actions,
                     dismiss_on_select: true,
+                    disabled_reason,
                     ..Default::default()
                 }
             })
@@ -154,6 +155,45 @@ impl ChatWidget {
         });
     }
 
+    /// Build a picker description for a preset, folding in the gateway's
+    /// `status_text` (serving state) when present. Returns `None` when there is
+    /// nothing to show, matching the prior behavior for legacy gateways.
+    fn model_preset_description(preset: &ModelPreset) -> Option<String> {
+        let base = (!preset.description.is_empty()).then(|| preset.description.clone());
+        match (base, preset.status_text.as_deref()) {
+            (Some(base), Some(status)) if !status.is_empty() => Some(format!("{base}\n{status}")),
+            (Some(base), _) => Some(base),
+            (None, Some(status)) if !status.is_empty() => Some(status.to_string()),
+            (None, _) => None,
+        }
+    }
+
+    /// If the gateway explicitly reports this tier as not currently serviceable,
+    /// return the reason string used to grey out / disable the picker row.
+    /// Returns `None` for ready tiers and for legacy gateways (no status signal),
+    /// keeping those rows selectable.
+    fn tier_disabled_reason(preset: &ModelPreset) -> Option<String> {
+        if preset.tier_ready == Some(false) {
+            let reason = preset
+                .status_text
+                .clone()
+                .filter(|text| !text.is_empty())
+                .unwrap_or_else(|| match preset.status {
+                    ModelTierStatus::Loading => "Loading on a node; retry shortly".to_string(),
+                    ModelTierStatus::CapacityAvailable => {
+                        "Not warmed up yet; needs fleet capacity".to_string()
+                    }
+                    ModelTierStatus::NoCapableNode => {
+                        "No capable node available right now".to_string()
+                    }
+                    _ => "Not available right now".to_string(),
+                });
+            Some(reason)
+        } else {
+            None
+        }
+    }
+
     fn is_auto_model(model: &str) -> bool {
         model.starts_with("codex-auto-")
     }
@@ -178,10 +218,13 @@ impl ChatWidget {
 
         let mut items: Vec<SelectionItem> = Vec::new();
         for preset in presets.into_iter() {
-            let description =
-                (!preset.description.is_empty()).then_some(preset.description.to_string());
+            let description = Self::model_preset_description(&preset);
             let is_current = preset.model.as_str() == self.current_model();
             let single_supported_effort = preset.supported_reasoning_efforts.len() == 1;
+            // Grey out / disable tiers the gateway reports as not currently
+            // serviceable so the user does not pick a tier that can't serve.
+            // Legacy gateways leave `tier_ready == None` => stays selectable.
+            let disabled_reason = Self::tier_disabled_reason(&preset);
             let preset_for_action = preset.clone();
             let actions: Vec<SelectionAction> = vec![Box::new(move |tx| {
                 let preset_for_event = preset_for_action.clone();
@@ -197,6 +240,7 @@ impl ChatWidget {
                 actions,
                 dismiss_on_select: single_supported_effort,
                 dismiss_parent_on_child_accept: !single_supported_effort,
+                disabled_reason,
                 ..Default::default()
             });
         }

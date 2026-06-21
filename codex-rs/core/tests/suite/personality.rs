@@ -597,6 +597,14 @@ async fn remote_model_friendly_personality_instructions_with_feature() -> anyhow
         auto_review_model_override: None,
         tool_mode: None,
         multi_agent_version: None,
+        status: codex_protocol::openai_models::ModelTierStatus::default(),
+        status_text: None,
+        served: None,
+        backed: None,
+        serviceable: None,
+        needs_fleet: None,
+        min_vram_gb: None,
+        parameter_billions: None,
     };
 
     let _models_mock = mount_models_once(
@@ -712,6 +720,14 @@ async fn user_turn_personality_remote_model_template_includes_update_message() -
         auto_review_model_override: None,
         tool_mode: None,
         multi_agent_version: None,
+        status: codex_protocol::openai_models::ModelTierStatus::default(),
+        status_text: None,
+        served: None,
+        backed: None,
+        serviceable: None,
+        needs_fleet: None,
+        min_vram_gb: None,
+        parameter_billions: None,
     };
 
     let _models_mock = mount_models_once(

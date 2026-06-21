@@ -27,6 +27,97 @@ fn map_api_error_maps_server_overloaded_from_503_body() {
 }
 
 #[test]
+fn map_api_error_maps_model_tier_loading_with_retry_after() {
+    let body = serde_json::json!({
+        "error": {
+            "code": "REASON_MODEL_TIER_LOADING",
+            "message": "Model glm-5 is loading on a node; retry shortly"
+        }
+    })
+    .to_string();
+    let mut headers = HeaderMap::new();
+    headers.insert("retry-after", "7".parse().unwrap());
+    let err = map_api_error(ApiError::Transport(TransportError::Http {
+        status: http::StatusCode::SERVICE_UNAVAILABLE,
+        url: Some("http://example.com/v1/responses".to_string()),
+        headers: Some(headers),
+        body: Some(body),
+    }));
+
+    // Honest plaintext + Retry-After delay so the turn retries shortly.
+    let CodexErr::Stream(message, delay) = err else {
+        panic!("expected Stream error, got {err:?}");
+    };
+    assert_eq!(message, "Model glm-5 is loading on a node; retry shortly");
+    assert_eq!(delay, Some(std::time::Duration::from_secs(7)));
+}
+
+#[test]
+fn map_api_error_maps_model_tier_loading_without_retry_after() {
+    let body = serde_json::json!({
+        "error": { "code": "REASON_MODEL_TIER_LOADING" }
+    })
+    .to_string();
+    let err = map_api_error(ApiError::Transport(TransportError::Http {
+        status: http::StatusCode::SERVICE_UNAVAILABLE,
+        url: None,
+        headers: None,
+        body: Some(body),
+    }));
+
+    let CodexErr::Stream(message, delay) = err else {
+        panic!("expected Stream error, got {err:?}");
+    };
+    // Falls back to a sane plaintext; no delay header => no forced delay.
+    assert_eq!(message, MODEL_TIER_LOADING_FALLBACK);
+    assert_eq!(delay, None);
+}
+
+#[test]
+fn map_api_error_maps_model_tier_no_capable_node() {
+    let body = serde_json::json!({
+        "error": {
+            "code": "REASON_MODEL_TIER_NO_CAPABLE_NODE",
+            "message": "No node can serve glm-5 (needs 80GB VRAM)"
+        }
+    })
+    .to_string();
+    let err = map_api_error(ApiError::Transport(TransportError::Http {
+        status: http::StatusCode::SERVICE_UNAVAILABLE,
+        url: None,
+        headers: None,
+        body: Some(body),
+    }));
+
+    // Non-retryable, surfaces the gateway plaintext verbatim.
+    let CodexErr::InvalidRequest(message) = err else {
+        panic!("expected InvalidRequest error, got {err:?}");
+    };
+    assert_eq!(message, "No node can serve glm-5 (needs 80GB VRAM)");
+}
+
+#[test]
+fn map_api_error_ignores_unrelated_503_body() {
+    // A 503 that is not a model-tier reason must fall through to the existing
+    // generic handling (UnexpectedStatus), not be misclassified.
+    let body = serde_json::json!({
+        "error": { "code": "something_else" }
+    })
+    .to_string();
+    let err = map_api_error(ApiError::Transport(TransportError::Http {
+        status: http::StatusCode::SERVICE_UNAVAILABLE,
+        url: None,
+        headers: None,
+        body: Some(body),
+    }));
+
+    assert!(
+        matches!(err, CodexErr::UnexpectedStatus(_)),
+        "expected UnexpectedStatus, got {err:?}"
+    );
+}
+
+#[test]
 fn map_api_error_maps_cyber_policy_from_400_body() {
     let body = serde_json::json!({
         "error": {

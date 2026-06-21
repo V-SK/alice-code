@@ -56,6 +56,19 @@ pub fn map_api_error(err: ApiError) -> CodexErr {
                     return CodexErr::ServerOverloaded;
                 }
 
+                // Alice gateway capability-state ladder: a model tier that is
+                // warming up (REASON_MODEL_TIER_LOADING) or has no capable node
+                // (REASON_MODEL_TIER_NO_CAPABLE_NODE) returns 503. Surface the
+                // gateway's plaintext message honestly rather than a generic
+                // transport error, and honor Retry-After for the loading case so
+                // the turn retries shortly instead of failing outright.
+                if status == http::StatusCode::SERVICE_UNAVAILABLE
+                    && let Some(tier_error) =
+                        map_model_tier_loading(&body_text, headers.as_ref())
+                {
+                    return tier_error;
+                }
+
                 if status == http::StatusCode::BAD_REQUEST {
                     if let Ok(parsed) = serde_json::from_str::<Value>(&body_text)
                         && let Some(error) = parsed.get("error")
@@ -145,6 +158,67 @@ const X_ERROR_JSON_HEADER: &str = "x-error-json";
 const CYBER_POLICY_ERROR_CODE: &str = "cyber_policy";
 const CYBER_POLICY_FALLBACK_MESSAGE: &str =
     "This request has been flagged for possible cybersecurity risk.";
+
+/// Alice gateway error code: the requested model tier is spinning up on a node.
+const REASON_MODEL_TIER_LOADING: &str = "REASON_MODEL_TIER_LOADING";
+/// Alice gateway error code: no node in the fleet can serve the requested tier.
+const REASON_MODEL_TIER_NO_CAPABLE_NODE: &str = "REASON_MODEL_TIER_NO_CAPABLE_NODE";
+const MODEL_TIER_LOADING_FALLBACK: &str = "Model is loading on a node; retry shortly.";
+const MODEL_TIER_NO_CAPABLE_NODE_FALLBACK: &str =
+    "No capable node is available to serve this model right now.";
+
+/// Map an Alice gateway capability-state 503 to an honest, user-facing error.
+///
+/// - `REASON_MODEL_TIER_LOADING` -> retryable [`CodexErr::Stream`] carrying the
+///   gateway plaintext and the `Retry-After` delay, so the turn retries shortly.
+/// - `REASON_MODEL_TIER_NO_CAPABLE_NODE` -> non-retryable
+///   [`CodexErr::InvalidRequest`] with the gateway plaintext (no node can serve
+///   it, so retrying is pointless).
+///
+/// Returns `None` when the body is not a recognized model-tier 503, so the
+/// caller falls through to its existing handling.
+fn map_model_tier_loading(body_text: &str, headers: Option<&HeaderMap>) -> Option<CodexErr> {
+    let value = serde_json::from_str::<Value>(body_text).ok()?;
+    let error = value.get("error");
+    // The gateway places the reason in `error.code` (preferred) or `code`.
+    let code = error
+        .and_then(|error| error.get("code"))
+        .or_else(|| value.get("code"))
+        .and_then(Value::as_str)?;
+
+    // Prefer the gateway's plaintext message so the user sees its exact words.
+    let message = error
+        .and_then(|error| error.get("message"))
+        .or_else(|| value.get("message"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|message| !message.is_empty());
+
+    match code {
+        REASON_MODEL_TIER_LOADING => {
+            let delay = parse_retry_after(headers);
+            let message = message
+                .map(str::to_string)
+                .unwrap_or_else(|| MODEL_TIER_LOADING_FALLBACK.to_string());
+            Some(CodexErr::Stream(message, delay))
+        }
+        REASON_MODEL_TIER_NO_CAPABLE_NODE => {
+            let message = message
+                .map(str::to_string)
+                .unwrap_or_else(|| MODEL_TIER_NO_CAPABLE_NODE_FALLBACK.to_string());
+            Some(CodexErr::InvalidRequest(message))
+        }
+        _ => None,
+    }
+}
+
+/// Parse a `Retry-After` header. Supports the delta-seconds form (e.g. `5`);
+/// the HTTP-date form is ignored (returns `None`) since the gateway emits
+/// delta-seconds for tier warm-up.
+fn parse_retry_after(headers: Option<&HeaderMap>) -> Option<std::time::Duration> {
+    let seconds: u64 = extract_header(headers, "retry-after")?.trim().parse().ok()?;
+    Some(std::time::Duration::from_secs(seconds))
+}
 
 #[cfg(test)]
 #[path = "api_bridge_tests.rs"]

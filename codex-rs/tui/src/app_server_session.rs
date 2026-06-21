@@ -117,6 +117,7 @@ use codex_protocol::models::ResponseItem;
 use codex_protocol::openai_models::ModelAvailabilityNux;
 use codex_protocol::openai_models::ModelPreset;
 use codex_protocol::openai_models::ModelServiceTier;
+use codex_protocol::openai_models::ModelTierStatus;
 use codex_protocol::openai_models::ModelUpgrade;
 use codex_protocol::openai_models::ReasoningEffortPreset;
 use codex_utils_absolute_path::AbsolutePathBuf;
@@ -1237,6 +1238,13 @@ fn model_preset_from_api_model(model: ApiModel) -> ModelPreset {
         // `model/list` already returns models filtered for the active client/auth context.
         supported_in_api: true,
         input_modalities: model.input_modalities,
+        // The app-server `model/list` shape does not carry the gateway
+        // capability-state ladder, so no tier status is asserted here (defaults
+        // to selectable). Gateway status is surfaced via the direct
+        // `/v1/models` discovery path.
+        status: ModelTierStatus::default(),
+        status_text: None,
+        tier_ready: None,
     }
 }
 
