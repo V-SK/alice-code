@@ -147,7 +147,7 @@ impl ViewImageHandler {
         // so view_image can support relative paths in foreign environments.
         let cwd = turn_environment.cwd().to_abs_path().map_err(|err| {
             FunctionCallError::RespondToModel(format!(
-                "environment cwd `{}` is not native to the Codex host: {err}",
+                "environment cwd `{}` is not native to the Alice Code host: {err}",
                 turn_environment.cwd()
             ))
         })?;

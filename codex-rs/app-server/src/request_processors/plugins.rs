@@ -1435,7 +1435,7 @@ impl PluginRequestProcessor {
             .await
         {
             return Err(invalid_request(
-                "Codex plugins are disabled for this workspace",
+                "Alice Code plugins are disabled for this workspace",
             ));
         }
 

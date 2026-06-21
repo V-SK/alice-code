@@ -516,7 +516,7 @@ async fn load_config(
         .harness_overrides(overrides)
         .build()
         .await
-        .context("failed to load Codex config")
+        .context("failed to load Alice Code config")
 }
 
 fn config_overrides_from_interactive(
@@ -1251,7 +1251,7 @@ fn auth_check(config: &Config) -> DoctorCheck {
             "auth.credentials",
             "auth",
             CheckStatus::Fail,
-            "no Codex credentials were found",
+            "no Alice Code credentials were found",
         )
         .details(details)
         .remediation("Run codex login or provide an API key through a supported auth env var."),
