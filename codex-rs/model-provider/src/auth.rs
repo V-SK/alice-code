@@ -85,8 +85,20 @@ pub(crate) fn resolve_provider_auth(
         ));
     }
 
+    // A provider's OWN configured credential (env_key / experimental_bearer_token
+    // / auth command) always wins and is the only thing a custom or third-party
+    // provider should ever send.
     if let Some(auth) = bearer_auth_for_provider(provider)? {
         return Ok(Arc::new(auth));
+    }
+
+    // The globally-resolved CodexAuth (OPENAI_API_KEY / CODEX_API_KEY / ChatGPT
+    // auth.json) is OpenAI-scoped. Only attach it to providers that explicitly
+    // require OpenAI auth. This prevents leaking OpenAI/ChatGPT credentials to
+    // the Alice gateway, to local OSS endpoints, or to a user's custom provider
+    // (all of which default `requires_openai_auth = false`).
+    if !provider.requires_openai_auth {
+        return Ok(unauthenticated_auth_provider());
     }
 
     Ok(match auth {
@@ -143,6 +155,24 @@ mod tests {
         let auth = resolve_provider_auth(/*auth*/ None, &provider).expect("auth should resolve");
 
         assert!(auth.to_auth_headers().is_empty());
+    }
+
+    #[test]
+    fn non_openai_provider_does_not_receive_openai_auth() {
+        // A provider that does not require OpenAI auth (Alice, a local OSS
+        // endpoint, or a user's custom provider) must never receive the
+        // globally-resolved OpenAI/ChatGPT credential.
+        let provider =
+            create_oss_provider_with_base_url("http://localhost:11434/v1", WireApi::Responses);
+        assert!(!provider.requires_openai_auth);
+        let auth = CodexAuth::from_api_key("sk-openai-secret");
+
+        let resolved =
+            resolve_provider_auth(Some(&auth), &provider).expect("auth should resolve");
+        assert!(
+            resolved.to_auth_headers().is_empty(),
+            "OpenAI credential must not be cross-attached to a non-OpenAI provider"
+        );
     }
 
     #[test]

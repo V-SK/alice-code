@@ -1,6 +1,10 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 
+// Alice Code: only consulted when the (default-off) startup update check is
+// enabled. Named const so Alice can repoint at its own package before opting in;
+// still points at the upstream openai/codex npm package and must not steer users
+// to OpenAI's npm by default.
 #[cfg(not(debug_assertions))]
 pub(crate) const PACKAGE_URL: &str = "https://registry.npmjs.org/@openai%2fcodex";
 

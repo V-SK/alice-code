@@ -1065,7 +1065,9 @@ pub async fn run_main(
             &config,
             env!("CARGO_PKG_VERSION"),
             /*service_name_override*/ None,
-            /*default_analytics_enabled*/ true,
+            // Alice Code: analytics OFF by default; users opt in via
+            // `analytics.enabled = true` in config.toml.
+            /*default_analytics_enabled*/ false,
         )
     })) {
         Ok(Ok(otel)) => otel,

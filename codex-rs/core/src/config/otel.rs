@@ -18,7 +18,10 @@ pub(crate) fn resolve_config(
     // OTLP HTTP endpoints are signal-specific in our config, so enabling log
     // export must not implicitly send spans to a /v1/logs endpoint.
     let trace_exporter = config.trace_exporter.unwrap_or(OtelExporterKind::None);
-    let metrics_exporter = config.metrics_exporter.unwrap_or(OtelExporterKind::Statsig);
+    // Alice Code ships telemetry OFF by default. The upstream Codex default
+    // (Statsig) resolves to OpenAI's metrics endpoint with a hardcoded key; the
+    // Alice binary must never phone OpenAI. Users can opt in via config.
+    let metrics_exporter = config.metrics_exporter.unwrap_or(OtelExporterKind::None);
     // Provider initialization installs process-global OTEL state. Sanitize
     // user-editable trace metadata here so malformed config is reported as a
     // startup warning instead of making startup fail.

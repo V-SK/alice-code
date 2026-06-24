@@ -32,8 +32,20 @@ pub const DOCTOR_REPORT_ATTACHMENT_FILENAME: &str = "codex-doctor-report.json";
 /// Filename used for the Windows sandbox log feedback attachment.
 pub const WINDOWS_SANDBOX_LOG_ATTACHMENT_FILENAME: &str = "windows-sandbox.log";
 const DEFAULT_MAX_BYTES: usize = 4 * 1024 * 1024; // 4 MiB
-const SENTRY_DSN: &str =
-    "https://ae32ed50620d7a7792c1ce5df38b3e3e@o33249.ingest.us.sentry.io/4510195390611458";
+// Alice Code: blanked so explicit feedback never routes diagnostics to OpenAI's
+// Sentry org. Set the `ALICE_FEEDBACK_SENTRY_DSN` env var (or replace this const)
+// to point feedback at Alice's own Sentry project. When empty, feedback upload is
+// a no-op.
+const SENTRY_DSN: &str = "";
+
+/// Resolve the Sentry DSN to use for feedback uploads. Empty string means
+/// feedback uploads are disabled (the Alice Code default).
+fn feedback_sentry_dsn() -> String {
+    std::env::var("ALICE_FEEDBACK_SENTRY_DSN")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| SENTRY_DSN.to_string())
+}
 const UPLOAD_TIMEOUT_SECS: u64 = 10;
 const FEEDBACK_TAGS_TARGET: &str = "feedback_tags";
 const MAX_FEEDBACK_TAGS: usize = 64;
@@ -428,9 +440,16 @@ impl FeedbackSnapshot {
         use sentry::transports::DefaultTransportFactory;
         use sentry::types::Dsn;
 
+        // Alice Code: with no DSN configured, feedback upload is a no-op so
+        // diagnostics never leave the machine / never reach OpenAI's Sentry org.
+        let dsn = feedback_sentry_dsn();
+        if dsn.trim().is_empty() {
+            return Ok(());
+        }
+
         // Build Sentry client
         let client = Client::from_config(ClientOptions {
-            dsn: Some(Dsn::from_str(SENTRY_DSN).map_err(|e| anyhow!("invalid DSN: {e}"))?),
+            dsn: Some(Dsn::from_str(&dsn).map_err(|e| anyhow!("invalid DSN: {e}"))?),
             transport: Some(Arc::new(DefaultTransportFactory {})),
             ..Default::default()
         });

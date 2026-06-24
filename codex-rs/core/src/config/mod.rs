@@ -3613,7 +3613,10 @@ impl Config {
 
         let review_model = override_review_model.or(cfg.review_model);
 
-        let check_for_update_on_startup = cfg.check_for_update_on_startup.unwrap_or(true);
+        // Alice Code: do NOT check OpenAI's release feed / npm package on
+        // startup. Off by default; users can opt in via
+        // `check_for_update_on_startup = true` in config.toml.
+        let check_for_update_on_startup = cfg.check_for_update_on_startup.unwrap_or(false);
         let model_catalog = load_model_catalog(cfg.model_catalog_json.clone())?;
 
         let log_dir = cfg
@@ -3871,6 +3874,12 @@ impl Config {
             model_supports_reasoning_summaries: cfg.model_supports_reasoning_summaries,
             model_catalog,
             model_verbosity: cfg.model_verbosity,
+            // Alice Code: this base URL is load-bearing for legitimate ChatGPT
+            // backend login (a supported BYO-provider path), so we keep the
+            // upstream default rather than break it. Analytics that would fire
+            // against it are disabled by default (`default_analytics_enabled =
+            // false` at the otel build site) — that is the actual telemetry
+            // guard. Users can repoint via `chatgpt_base_url` in config.toml.
             chatgpt_base_url: cfg
                 .chatgpt_base_url
                 .unwrap_or("https://chatgpt.com/backend-api/".to_string()),
