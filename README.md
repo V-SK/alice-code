@@ -1,7 +1,12 @@
-<p align="center"><strong>Alice Code</strong> is the Alice AI coding agent — a fork of OpenAI's Codex CLI, repointed at Alice's OpenAI-compatible gateway (default <code>https://api.aliceprotocol.org/v1</code>, model <code>alice-lite-4b@contract</code>) — that runs locally on your computer.
-Alice Code talks to the Alice gateway out of the box — no account or API key
-is required for the free anonymous tier. It is a fork of OpenAI's Codex CLI, so
-its UX and most of its docs carry over.</p>
+<p align="center"><strong>Alice Code</strong> is the Alice AI coding agent — a fork of OpenAI's Codex CLI, repointed at Alice's OpenAI-compatible gateway (default <code>https://api.aliceprotocol.org/v1</code>, model <code>alice-lite-4b@contract</code>) — that runs locally on your computer. It is a fork of OpenAI's Codex CLI, so its UX and most of its docs carry over.</p>
+
+> **Heads up: the public hosted Alice gateway is not open yet.** The default
+> endpoint (`https://api.aliceprotocol.org/v1`) does not serve public inference
+> at this time — there is no free anonymous tier to connect to yet (**Coming
+> soon**). Until it launches, point Alice Code at your own Alice endpoint
+> (self-hosted or otherwise) via `ALICE_BASE_URL`, or configure a different
+> OpenAI-compatible provider — see
+> [Pointing at a different gateway or using a key](#pointing-at-a-different-gateway-or-using-a-key).
 
 ---
 
@@ -25,9 +30,11 @@ The resulting binary is at `codex-rs/target/release/alice-code`. Add it to your
 alice-code
 ```
 
-By default this connects to the Alice gateway at
-`https://api.aliceprotocol.org/v1` using the `alice-lite-4b@contract` model. No
-sign-in is needed for the free anonymous tier.
+By default Alice Code points at the Alice gateway at
+`https://api.aliceprotocol.org/v1` using the `alice-lite-4b@contract` model.
+The public hosted gateway is **not open yet**, so out of the box this endpoint
+will not serve requests — set `ALICE_BASE_URL` to your own Alice endpoint, or
+configure a different OpenAI-compatible provider (see below).
 
 > Prebuilt release binaries and package-manager installs (npm / Homebrew) are
 > not yet published for Alice Code; build from source for now.
